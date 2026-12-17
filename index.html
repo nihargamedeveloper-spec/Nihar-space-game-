@@ -1,0 +1,285 @@
+
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NIHAR SPACE GAME</title>
+
+<style>
+* { box-sizing:border-box; }
+
+body {
+  margin:0;
+  background:#080b19;
+  color:white;
+  font-family:Arial,sans-serif;
+  text-align:center;
+}
+
+h1 {
+  color:#00f0ff;
+  font-size:27px;
+  margin:22px 5px 8px;
+}
+
+h2 {
+  font-size:17px;
+  letter-spacing:3px;
+}
+
+#score {
+  color:#ffe45e;
+  font-size:22px;
+  margin:15px;
+}
+
+canvas {
+  display:block;
+  width:94%;
+  max-width:600px;
+  height:auto;
+  margin:auto;
+  background:#050817;
+  border:3px solid #00eaff;
+  touch-action:none;
+}
+
+.controls {
+  display:flex;
+  justify-content:center;
+  gap:12px;
+  margin:20px auto;
+  width:96%;
+  max-width:600px;
+}
+
+button {
+  flex:1;
+  min-width:0;
+  padding:19px 4px;
+  border:2px solid #00eaff;
+  border-radius:13px;
+  background:#12334a;
+  color:white;
+  font-size:17px;
+  font-weight:bold;
+  touch-action:none;
+}
+
+button:active {
+  background:#007caa;
+}
+
+#restart {
+  max-width:220px;
+  background:#075c75;
+}
+
+#message {
+  color:#ffe45e;
+  font-size:22px;
+  font-weight:bold;
+  margin:12px;
+}
+</style>
+</head>
+
+<body>
+
+<h1>NIHAR SPACE GAME</h1>
+<h2>SPACE INVADERS</h2>
+
+<div id="score">SCORE: 0</div>
+
+<canvas id="game" width="600" height="700"></canvas>
+
+<div id="message">DEFEND THE GALAXY!</div>
+
+<div class="controls">
+  <button id="left">LEFT</button>
+  <button id="fire">FIRE</button>
+  <button id="right">RIGHT</button>
+</div>
+
+<button id="restart">RESTART GAME</button>
+
+<script>
+const canvas=document.getElementById("game");
+const ctx=canvas.getContext("2d");
+const scoreDisplay=document.getElementById("score");
+const message=document.getElementById("message");
+
+let player,enemies,bullets,score,over,won;
+let left=false,right=false;
+let direction=1;
+let lastShot=0;
+
+const stars=Array.from({length:65},()=>({
+ x:Math.random()*600,
+ y:Math.random()*700,
+ size:Math.random()*2+1
+}));
+
+function reset(){
+ player={x:280,y:640};
+ enemies=[];
+ bullets=[];
+ score=0;
+ over=false;
+ won=false;
+ direction=1;
+ lastShot=0;
+
+ for(let r=0;r<4;r++){
+  for(let c=0;c<8;c++){
+   enemies.push({
+    x:35+c*68,
+    y:55+r*55,
+    w:30,h:28
+   });
+  }
+ }
+
+ scoreDisplay.textContent="SCORE: 0";
+ message.textContent="DEFEND THE GALAXY!";
+}
+
+function draw(){
+ ctx.clearRect(0,0,600,700);
+
+ ctx.fillStyle="white";
+ stars.forEach(s=>ctx.fillRect(s.x,s.y,s.size,s.size));
+
+ // Player
+ ctx.fillStyle="#00efff";
+ ctx.beginPath();
+ ctx.moveTo(player.x+20,player.y);
+ ctx.lineTo(player.x,player.y+35);
+ ctx.lineTo(player.x+40,player.y+35);
+ ctx.fill();
+
+ // Enemies
+ enemies.forEach(e=>{
+  ctx.fillStyle="#ff365e";
+  ctx.fillRect(e.x,e.y,e.w,e.h);
+  ctx.fillStyle="white";
+  ctx.fillRect(e.x+6,e.y+7,5,5);
+  ctx.fillRect(e.x+20,e.y+7,5,5);
+ });
+
+ // Bullets
+ ctx.fillStyle="#ffe45e";
+ bullets.forEach(b=>ctx.fillRect(b.x,b.y,5,15));
+
+ if(over){
+  ctx.fillStyle="white";
+  ctx.textAlign="center";
+  ctx.font="bold 38px Arial";
+  ctx.fillText(won?"YOU WIN!":"GAME OVER",300,350);
+  ctx.font="18px Arial";
+  ctx.fillText("Press RESTART GAME",300,390);
+ }
+}
+
+function shoot(){
+ const now=Date.now();
+ if(!over && now-lastShot>280){
+  bullets.push({x:player.x+18,y:player.y});
+  lastShot=now;
+ }
+}
+
+function update(){
+ if(!over){
+  if(left)player.x-=5;
+  if(right)player.x+=5;
+
+  player.x=Math.max(0,Math.min(560,player.x));
+
+  enemies.forEach(e=>e.x+=2*direction);
+
+  if(enemies.some(e=>e.x<5||e.x+e.w>595)){
+   direction*=-1;
+   enemies.forEach(e=>e.y+=20);
+  }
+
+  bullets.forEach(b=>b.y-=9);
+
+  for(let i=bullets.length-1;i>=0;i--){
+   let b=bullets[i];
+   let hit=enemies.findIndex(e=>
+    b.x<e.x+e.w &&
+    b.x+5>e.x &&
+    b.y<e.y+e.h &&
+    b.y+15>e.y
+   );
+
+   if(hit!==-1){
+    enemies.splice(hit,1);
+    bullets.splice(i,1);
+    score+=10;
+    scoreDisplay.textContent="SCORE: "+score;
+   }
+  }
+
+  bullets=bullets.filter(b=>b.y>-20);
+
+  if(enemies.some(e=>e.y+e.h>=player.y)){
+   over=true;
+   message.textContent="THE GALAXY NEEDS YOU!";
+  }
+
+  if(enemies.length===0){
+   over=true;
+   won=true;
+   message.textContent="MISSION COMPLETED!";
+  }
+ }
+
+ draw();
+ requestAnimationFrame(update);
+}
+
+function control(id,setter){
+ const btn=document.getElementById(id);
+
+ btn.addEventListener("pointerdown",e=>{
+  e.preventDefault();
+  btn.setPointerCapture(e.pointerId);
+  setter(true);
+ });
+
+ ["pointerup","pointercancel","lostpointercapture"].forEach(ev=>{
+  btn.addEventListener(ev,()=>setter(false));
+ });
+}
+
+control("left",v=>left=v);
+control("right",v=>right=v);
+
+document.getElementById("fire").addEventListener("pointerdown",e=>{
+ e.preventDefault();
+ shoot();
+});
+
+document.getElementById("restart").onclick=reset;
+
+document.addEventListener("keydown",e=>{
+ if(e.key==="ArrowLeft")left=true;
+ if(e.key==="ArrowRight")right=true;
+ if(e.code==="Space")shoot();
+});
+
+document.addEventListener("keyup",e=>{
+ if(e.key==="ArrowLeft")left=false;
+ if(e.key==="ArrowRight")right=false;
+});
+
+reset();
+update();
+</script>
+</body>
+</html>
+
